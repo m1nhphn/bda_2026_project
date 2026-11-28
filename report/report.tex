@@ -1,0 +1,514 @@
+%--------------------
+% Packages
+% -------------------
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+%\usepackage{gentium}
+\usepackage{mathptmx} % Use Times Font
+
+
+\usepackage[pdftex]{graphicx} % Required for including pictures
+\usepackage[english]{babel} % English language
+\usepackage{calc} % To reset the counter in the document after title page
+\usepackage{enumitem} % Includes lists
+
+\frenchspacing % No double spacing between sentences
+\linespread{1.2} % Set linespace
+\usepackage[a4paper, lmargin=0.1666\paperwidth, rmargin=0.1666\paperwidth, tmargin=0.1111\paperheight, bmargin=0.1111\paperheight]{geometry} %margins
+%\usepackage{parskip}
+
+\usepackage[all]{nowidow} % Tries to remove widows
+\usepackage[protrusion=true,expansion=true]{microtype} % Improves typography, load after fontpackage is selected
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[round]{natbib}
+\usepackage[pdftex,linkcolor=black,pdfborder={0 0 0}]{hyperref} % Format links for pdf
+
+%-----------------------
+% Set pdf information and add title, fill in the fields
+%-----------------------
+\hypersetup{
+pdfsubject = {BDA 2026 project report},
+pdftitle = {Cigarette prices and consumption in US states: pooled versus hierarchical Bayesian models},
+pdfauthor = {Anonymous}
+}
+
+\definecolor{notecol}{RGB}{20,90,170}
+\newenvironment{notes}
+  {\par\medskip\color{notecol}\small\noindent\textbf{Notes to write up (replace with your own text, then delete):}%
+   \begin{itemize}[leftmargin=1.2em,itemsep=1pt,topsep=2pt]}
+  {\end{itemize}\medskip}
+
+\lstset{basicstyle=\ttfamily\small, breaklines=true, columns=fullflexible,
+        frame=single, framerule=0.3pt, keepspaces=true, showstringspaces=false}
+
+\graphicspath{{figures/}}
+
+\title{Cigarette prices and consumption in US states:\\
+       pooled versus hierarchical Bayesian models}
+\author{Anonymous}
+\date{BDA 2026 project report}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+%=======================================================================
+\section{Introduction}
+
+\begin{notes}
+\item Rubric Q2 (score 5): describe \emph{both} the data and the analysis, with a convincing motivation.
+\item Motivation: tobacco taxes are a main policy tool to reduce smoking; how strongly consumption responds to price (the \emph{price elasticity}) decides how effective a tax is.
+\item Problem: estimate the association between the real cigarette price and cigarette sales per person in 46 US states, 1963--1992, and ask whether the price response differs between states.
+\item Main modelling idea: a $2\times2$ design. Pooled vs.\ hierarchical (state-specific intercept and price slope, partially pooled), each with price only and with control variables (neighbour-state price, income, time trend). Compare with PSIS-LOO.
+\item Refer to Figure~\ref{fig:intro}: one pooled line vs.\ one line per state shows why a hierarchical model is natural.
+\item One sentence on the main finding (from Section~\ref{sec:results}).
+\end{notes}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{intro.pdf}
+  \caption{Log cigarette sales per person against log real price, 46 US states, 1963--1992. Left: all observations with one pooled least-squares line. Right: one least-squares line per state (blue) and the pooled line (black).}
+  \label{fig:intro}
+\end{figure}
+
+%=======================================================================
+\section{Data and analysis problem}
+
+\begin{notes}
+\item Rubric Q4: source, what the variables are, preprocessing, earlier analyses and how ours differs.
+\item Source: the \texttt{Cigar} panel of \citet{baltagi1992}, also in the R package \texttt{plm}. 46 states $\times$ 30 years $=1380$ rows, no missing values.
+\item Variables used: \texttt{sales} (packs per person aged 14+ per year), \texttt{price} (average price per pack, cents), \texttt{pimin} (minimum price in neighbouring states), \texttt{ndi} (disposable income per person), \texttt{cpi} (consumer price index, 1983 $=100$).
+\item Preprocessing: deflate price, neighbour price and income by CPI (1983 prices); take logs, so that slopes are elasticities; centre the log predictors; year centred at 1977.5 and measured in decades.
+\item Why real prices: nominal prices rose several-fold over the period, mostly because of inflation. Correlation of log sales with log price is $-0.30$ (nominal) vs.\ $-0.51$ (real).
+\item Figure~\ref{fig:trends}: real price fell until about 1981 and then rose steeply; sales peaked around 1980 and then fell.
+\item Figure~\ref{fig:outcome}: sales are right-skewed with a few very high-sales states (cross-border buying); log sales are much closer to symmetric $\Rightarrow$ Gaussian model on the log scale.
+\item Earlier analyses: \citet{baltagi1986,baltagi1992} (static and dynamic demand models with bootlegging), and \citet{baltagi2000} who compared homogeneous (pooled) and heterogeneous (state-specific) estimators on this same panel. \emph{How ours differs:} Bayesian partial pooling instead of choosing between full pooling and no pooling, full posterior uncertainty for state-specific elasticities, and predictive model comparison with PSIS-LOO.
+\end{notes}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{trends.pdf}
+  \caption{Real price and sales per person over time. Grey lines are individual states, the black line is the median across states.}
+  \label{fig:trends}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{outcome.pdf}
+  \caption{Distribution of sales per person on the original and log scale.}
+  \label{fig:outcome}
+\end{figure}
+
+\paragraph{Choice of predictors.}
+\begin{notes}
+\item Predictors were chosen for subject-matter reasons before fitting, not by their correlation with sales.
+\item Log real price: the quantity of interest. Neighbour price: cross-border buying. Income: demand depends on income. Year: smoking fell for non-price reasons (health information, advertising bans).
+\item Not used: \texttt{cpi} (already used for deflating), \texttt{pop} (sales are already per person), share aged 16+ (correlation $\approx0.75$ with year and income).
+\item Table~\ref{tab:cor}: price and neighbour price are strongly correlated ($r=0.81$) $\Rightarrow$ their coefficients will be more uncertain and can trade off; income and year $r=0.66$.
+\end{notes}
+
+\begin{table}[H]
+  \centering
+  \caption{Correlations between the (centred) predictors.}
+  \label{tab:cor}
+  \adjustbox{max width=\textwidth}{\input{tables/cor.tex}}
+\end{table}
+
+%=======================================================================
+\section{Models}\label{sec:models}
+
+Let $y_i$ be the log sales per person for observation $i$ (state $j[i]$, year $t_i$), $x_i$ the centred log real price, $z_{1i}$ the centred log real neighbour minimum price, $z_{2i}$ the centred log real income and $t_i$ the centred year in decades. All four models use a normal observation model on the log scale.
+
+\paragraph{M1a, pooled, price only.}
+\begin{equation}
+  y_i \sim \mathrm{normal}(\alpha + \beta x_i,\ \sigma)
+\end{equation}
+
+\paragraph{M1b, pooled, price and controls.}
+\begin{equation}
+  y_i \sim \mathrm{normal}(\alpha + \beta x_i + \gamma_1 z_{1i} + \gamma_2 z_{2i} + \gamma_3 t_i,\ \sigma)
+\end{equation}
+
+\paragraph{M2a, hierarchical, price only.}
+\begin{equation}
+\begin{aligned}
+  y_i &\sim \mathrm{normal}\big(\alpha + a_{j[i]} + (\beta + b_{j[i]})\, x_i,\ \sigma\big)\\
+  \begin{pmatrix} a_j \\ b_j \end{pmatrix} &\sim \mathrm{normal}\!\left(\begin{pmatrix}0\\0\end{pmatrix},\ \Sigma\right),\qquad
+  \Sigma = \begin{pmatrix}\tau_a & 0\\ 0 & \tau_b\end{pmatrix} \Omega \begin{pmatrix}\tau_a & 0\\ 0 & \tau_b\end{pmatrix}
+\end{aligned}
+\end{equation}
+
+\paragraph{M2b, hierarchical, price and controls.} As M2a, with $\gamma_1 z_{1i} + \gamma_2 z_{2i} + \gamma_3 t_i$ added to the linear predictor.
+
+\begin{notes}
+\item Rubric Q6 (score 5): all models clearly presented \emph{and} reasonable for the problem.
+\item $\beta$ is the price elasticity: a 1\% higher real price is associated with a $\beta$\% change in sales. In M2a/M2b, $\beta$ is the population-average elasticity and $\beta+b_j$ the elasticity of state $j$.
+\item Why the $2\times2$ design: rows (pooled vs.\ hierarchical) answer the main question; columns (price only vs.\ controls) show whether the controls change the price effect. Each comparison changes one thing.
+\item Why only the intercept and price slope vary by state: price is the research question; letting all slopes vary would add many SDs and correlations that the data cannot separate (within a state, income and neighbour price mostly move with time).
+\item The hierarchical model has \emph{one joint posterior} for all parameters; the states are not fitted separately.
+\end{notes}
+
+%=======================================================================
+\section{Priors}
+
+\begin{table}[H]
+  \centering
+  \caption{Priors used in all models (the hierarchical rows only in M2a and M2b). Half-normal priors are normal priors truncated at zero.}
+  \label{tab:priors}
+  \begin{tabular}{lll}
+    \toprule
+    Parameter & Prior & Reason \\
+    \midrule
+    $\alpha$ (intercept) & normal$(4.8,\ 1)$ & $\log(120)\approx4.8$ packs per person \\
+    $\beta,\gamma_1,\gamma_2$ & normal$(0,\ 1)$ & elasticities of order $-1$ to $1$ \\
+    $\gamma_3$ (per decade) & normal$(0,\ 0.5)$ & $\pm1$ SD: about $-40\%$ to $+65\%$ per decade \\
+    $\sigma$ & half-normal$(0,\ 0.5)$ & residual variation on log scale \\
+    $\tau_a,\tau_b$ & half-normal$(0,\ 0.5)$ & between-state SDs \\
+    $\Omega$ & LKJ$(2)$ & mildly favours small correlations \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{notes}
+\item Rubric Q8 (score 5 needs background research): justify with literature, not only ``weakly informative''.
+\item Price elasticity: reviews report about $-0.3$ to $-0.5$ for developed countries \citep{chaloupka2000}, and a meta-analysis reports a mean of about $-0.48$ \citep{gallet2003}. normal$(0,1)$ puts these values well inside the prior, but also allows much larger responses, so the prior is weakly informative.
+\item Intercept: a typical US level is about 120 packs per person per year, so $\log(120)\approx4.8$; SD 1 allows roughly 45--330 packs.
+\item brms default for the \texttt{b} coefficients is flat (improper), so all priors were set explicitly; no brms defaults were left unchanged.
+\item Prior predictive check (Figure~\ref{fig:priorpc}): simulated log sales cover the observed data, but range from about 0 to 10 (1 to 20\,000 packs per person). The priors are weakly informative rather than tight; they rule out nothing plausible. Mention that tighter priors would be possible, and that the sensitivity analysis (Section~\ref{sec:sens}) shows the results do not depend on this.
+\end{notes}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{prior_pc.pdf}
+  \caption{Prior predictive checks: observed log sales (dark) and 50 draws from the prior predictive distribution of each model.}
+  \label{fig:priorpc}
+\end{figure}
+
+%=======================================================================
+\section{Model code}
+
+The models were fitted with \texttt{brms} \citep{burkner2017} using the CmdStan backend \citep{stan2024}. The formulas are built from the $2\times2$ specification; the full code is in Appendix~\ref{app:code}.
+
+\begin{lstlisting}[language=R]
+M1a: log_sales ~ log_rprice_c
+M1b: log_sales ~ log_rprice_c + log_rpimin_c + log_rincome_c + year_c
+M2a: log_sales ~ log_rprice_c + (1 + log_rprice_c | state)
+M2b: log_sales ~ log_rprice_c + log_rpimin_c + log_rincome_c + year_c +
+                 (1 + log_rprice_c | state)
+\end{lstlisting}
+
+\begin{lstlisting}[language=R]
+make_priors <- function(controls, hierarchical, f = 1) {
+  p <- c(
+    set_prior(sprintf("normal(4.8, %s)", 1 * f), class = "Intercept"),
+    set_prior(sprintf("normal(0, %s)", 1 * f), class = "b"),
+    set_prior(sprintf("normal(0, %s)", 0.5 * f), class = "sigma")
+  )
+  if (controls)
+    p <- c(p, set_prior(sprintf("normal(0, %s)", 0.5 * f), class = "b", coef = "year_c"))
+  if (hierarchical)
+    p <- c(p,
+           set_prior(sprintf("normal(0, %s)", 0.5 * f), class = "sd", group = "state"),
+           set_prior("lkj(2)", class = "cor"))
+  p
+}
+\end{lstlisting}
+
+\begin{notes}
+\item Rubric Q10: code with an easy-to-read layout. The factor \texttt{f} is used only in the sensitivity analysis ($f=1$ for the main fits).
+\end{notes}
+
+%=======================================================================
+\section{Inference}
+
+\begin{lstlisting}[language=R]
+brm(formulas[[m]], data = cigar,
+    prior = make_priors(controls, hierarchical),
+    chains = 4, iter = if (hierarchical) 4000 else 2000, warmup = 1000,
+    seed = 2026, save_pars = save_pars(all = TRUE),
+    backend = "cmdstanr")
+\end{lstlisting}
+
+\begin{notes}
+\item Rubric Q11: the sampling command must be visible, with a reason for each setting.
+\item 4 chains: needed to compute $\hat{R}$ and detect chains that disagree.
+\item Pooled models: 2000 iterations, 1000 warmup $\Rightarrow$ 4000 posterior draws (default; enough).
+\item Hierarchical models: 4000 iterations, 1000 warmup $\Rightarrow$ 12\,000 draws. With the default 2000 iterations, an earlier fit of the hierarchical model had $\hat{R}$ up to 1.02 and bulk ESS about 245 for the global intercept and state intercepts (slow mixing because the global and state intercepts are strongly correlated in the posterior). There were no divergences, so this was an efficiency problem and more draws was the fix.
+\item \texttt{save\_pars(all = TRUE)}: needed for moment matching in PSIS-LOO. Default \texttt{adapt\_delta} $=0.8$ and \texttt{max\_treedepth} $=10$ were kept, because there were no divergences or tree depth problems.
+\end{notes}
+
+%=======================================================================
+\section{Convergence diagnostics}
+
+\begin{table}[H]
+  \centering
+  \caption{Convergence diagnostics over all parameters of each model (including the 92 state-level parameters in M2a and M2b).}
+  \label{tab:conv}
+  \adjustbox{max width=\textwidth}{\input{tables/convergence.tex}}
+\end{table}
+
+\begin{notes}
+\item Rubric Q12--Q14 (score 5): report $\hat{R}$, ESS and HMC diagnostics for \emph{all} models \emph{and} say what can be concluded.
+\item $\hat{R}$: maximum 1.001 (M1a), 1.005 (M1b), 1.009 (M2a), 1.006 (M2b), all below 1.01 $\Rightarrow$ the four chains agree; no sign of non-convergence.
+\item ESS: smallest bulk ESS 2319, 1813, 607 and 948; smallest tail ESS 2966, 2336, 1447 and 1638. All are well above 400 $\Rightarrow$ posterior means and 90\% intervals are estimated with small Monte Carlo error. The lower values in the hierarchical models come from the state intercepts (see the Inference section).
+\item Divergences and tree depth: 0 divergent transitions and 0 iterations hitting the maximum tree depth in all models $\Rightarrow$ the sampler explored the posterior without signs of bias from difficult geometry.
+\item Conclusion: the posterior draws of all four models can be used for inference.
+\end{notes}
+
+%=======================================================================
+\section{Posterior predictive checks}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{ppc_dens.pdf}
+  \caption{Posterior predictive density overlays: observed log sales (dark) and 100 replicated data sets (light).}
+  \label{fig:ppcdens}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{ppc_loopit.pdf}
+  \caption{LOO-PIT Q-Q plots. Calibrated leave-one-out predictive distributions follow the diagonal.}
+  \label{fig:loopit}
+\end{figure}
+
+\begin{notes}
+\item Rubric Q15 (score 5): checks for \emph{all} models, suited to the outcome type, with interpretation. The outcome is continuous, so density overlays, test statistics and LOO-PIT are appropriate.
+\item Pooled models (M1a, M1b), Figure~\ref{fig:ppcdens}: the replicated densities are too wide and too flat; they miss the sharp peak around 4.8 and spread too much mass into the shoulders. One common mean cannot capture the large differences between states.
+\item Hierarchical models (M2a, M2b): replicated densities match the observed density closely, including the peak and the right tail.
+\item LOO-PIT (Figure~\ref{fig:loopit}): M1a shows a clear S-shape (PIT values bunch in the middle $\Rightarrow$ predictive distributions too wide); M1b is milder; M2a and M2b are close to the diagonal.
+\item Min/max check (Appendix Figure~\ref{fig:minmax}): all models reproduce the observed maximum. For M2a/M2b the observed minimum lies in the upper part of the replicated minima, so the hierarchical models predict slightly too low extreme values; a minor misfit.
+\item Residuals over time (Figure~\ref{fig:resid}, Table~\ref{tab:acf}): residuals within a state are strongly autocorrelated (median lag-1 autocorrelation 0.63--0.78). The models treat the 30 years as independent, which they are not. This does not show in the density checks but matters for uncertainty and LOO (Discussion).
+\item What was done: the Gaussian observation model on the log scale fits well for the hierarchical models, so a Student-$t$ model was not needed. The temporal correlation was not modelled; this is discussed as a limitation.
+\end{notes}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{resid.pdf}
+  \caption{Residuals (observed minus posterior mean prediction) over time; one line per state.}
+  \label{fig:resid}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Lag-1 autocorrelation of the residuals within each state, summarised over the 46 states.}
+  \label{tab:acf}
+  \adjustbox{max width=\textwidth}{\input{tables/acf.tex}}
+\end{table}
+
+%=======================================================================
+\section{Prior sensitivity analysis}\label{sec:sens}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{prior_alt.pdf}
+  \caption{Posterior mean and 90\% credible interval of the price elasticity under narrow (all prior scales $\times0.25$), baseline and wide (all prior scales $\times5$) priors.}
+  \label{fig:prioralt}
+\end{figure}
+
+\begin{notes}
+\item Rubric Q18 (score 5): alternative priors \emph{and/or} power-scaling for all models, and say whether the quantities of interest changed.
+\item Power-scaling \citep{kallioinen2024}: no parameter in any model is flagged for prior--data conflict or weak likelihood (full table in Appendix Table~\ref{tab:powerscale}). Prior sensitivity values are all $\le0.012$.
+\item Alternative priors (Figure~\ref{fig:prioralt}, Appendix Table~\ref{tab:prioralt}): the wide priors give practically the same elasticity as the baseline in every model (differences $\le0.004$). The narrow priors pull the estimates slightly towards zero: $-0.74$ vs.\ $-0.76$ (M1a), $-1.03$ vs.\ $-1.08$ (M1b), $-0.67$ vs.\ $-0.69$ (M2a), $-0.80$ vs.\ $-0.83$ (M2b). The narrow prior normal$(0, 0.25)$ is strongly informative relative to an elasticity near $-1$, so a small pull is expected.
+\item Conclusion: the conclusions about the price elasticity do not depend on the prior choice; the data dominate.
+\end{notes}
+
+%=======================================================================
+\section{Model comparison}
+
+\begin{table}[H]
+  \centering
+  \caption{PSIS-LOO comparison. elpd\_diff is relative to the best model; SE diff is its standard error. The last column counts observations with Pareto $\hat{k}>0.7$ after moment matching.}
+  \label{tab:loo}
+  \adjustbox{max width=\textwidth}{\input{tables/loo.tex}}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{LOO-$R^2$ on the log scale.}
+  \label{tab:r2}
+  \adjustbox{max width=\textwidth}{\input{tables/loo_r2.tex}}
+\end{table}
+
+\begin{notes}
+\item Rubric Q16 (score 5): comparison with uncertainty, interpreted, and a justified choice of model.
+\item PSIS-LOO \citep{vehtari2017}: Pareto $\hat{k}\le0.7$ for all observations in all models after moment matching $\Rightarrow$ the LOO estimates are reliable.
+\item M2b is best. M2a is worse by 182.7 (SE 16.9), about 11 SE. The pooled models are worse by 1201.5 (SE 45.8) and 1358.5 (SE 48.0). All differences are far beyond 4 and 2 SE $\Rightarrow$ clear differences.
+\item Main question: the hierarchical structure improves predictive performance by a very large margin (M1b $\to$ M2b, and M1a $\to$ M2a).
+\item Controls also help, in both rows (M1a $\to$ M1b, M2a $\to$ M2b).
+\item Practical measure: LOO-$R^2$ is 0.26 (M1a), 0.41 (M1b), 0.86 (M2a) and 0.90 (M2b).
+\item $p_\mathrm{loo}\approx93$ for M2b, close to its number of parameters (about 100); high but expected with 46 states and only 30 observations each.
+\item Caveat: because residuals are autocorrelated in time, leaving out one year while its neighbouring years stay in the data makes LOO optimistic, especially for the hierarchical models. Leave-states-out cross-validation would test prediction for a new state (code prepared but not run).
+\item Preferred model: M2b. Best predictive performance, it answers the research question (state-specific elasticities), and its price coefficient is adjusted for the controls.
+\end{notes}
+
+%=======================================================================
+\section{Results}\label{sec:results}
+
+\begin{table}[H]
+  \centering
+  \caption{Price elasticity and implied \% change in packs per person for a 10\% higher real price: posterior mean, SD, Monte Carlo SE of the mean and 90\% credible interval.}
+  \label{tab:elasticity}
+  \adjustbox{max width=\textwidth}{\input{tables/elasticity.tex}}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{elasticity.pdf}
+  \caption{Posterior distribution of the price elasticity in each model.}
+  \label{fig:elasticity}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\textwidth]{state_elasticity.pdf}
+  \caption{State-specific price elasticities in M2b (posterior mean and 90\% credible interval). Solid line: M2b population mean; dashed line: pooled M1b.}
+  \label{fig:stateel}
+\end{figure}
+
+\begin{notes}
+\item Preferred model M2b: average elasticity $-0.83$ (90\% CI $-0.91$ to $-0.75$) $\Rightarrow$ a 10\% higher real price is associated with about 7.6\% fewer packs per person (90\% CI 6.9\% to 8.3\%), holding neighbour price, income and the time trend fixed.
+\item Digits: MCSE of the mean is about 0.001, so two decimals are justified (rubric Q24).
+\item States differ: between-state SD of the price slope $\tau_b=0.26$ (90\% CI 0.22 to 0.32). Posterior means of the state elasticities range from $-1.96$ to $-0.46$ (Figure~\ref{fig:stateel}); all are negative.
+\item Controls change the price effect: $-0.76$ (M1a) vs.\ $-1.08$ (M1b), and $-0.69$ (M2a) vs.\ $-0.83$ (M2b). Holding neighbour price fixed means the own-price effect includes cross-border buying.
+\item Other coefficients in M2b (Appendix Table~\ref{tab:fixef}): neighbour price $+0.19$ (90\% CI 0.14 to 0.25), so cheaper neighbours go with lower own sales; income $+0.60$ (0.55 to 0.66); year $-0.11$ per decade (about 11\% lower sales per decade, other variables fixed).
+\item Compare with the literature: our estimates are larger in magnitude than the $-0.3$ to $-0.5$ usually reported \citep{chaloupka2000,gallet2003}; possible reasons are cross-border buying, which is included in state sales data, and the static model (no habit dynamics).
+\item Use ``credible interval'', not ``confidence interval'' (rubric Q23).
+\end{notes}
+
+%=======================================================================
+\section{Discussion}
+
+\begin{notes}
+\item Rubric Q19 (score 5): clear problems \emph{and} well-motivated improvements.
+\item Association, not causation: observational data; prices partly respond to demand and to tax policy.
+\item Temporal correlation: residuals are strongly autocorrelated within states (median 0.63 for M2b), so posterior uncertainty is too small and PSIS-LOO is optimistic. Improvements: autoregressive errors (e.g.\ \texttt{ar()} in brms), state-specific time trends, or a dynamic model with lagged consumption as in \citet{baltagi1992}.
+\item Cross-border buying: sales are recorded where cigarettes are bought, not where they are smoked; the neighbour-price term only partly captures this.
+\item Collinearity of own and neighbour price ($r=0.81$): their coefficients trade off.
+\item Only the price slope varies by state; the neighbour-price effect is probably also state-specific (border states).
+\item Problems met during the work: slow mixing of the intercepts in the hierarchical models (fixed with more iterations); refitting with alternative priors via \texttt{update()} failed in brms for the hierarchical models and was replaced by fresh \texttt{brm()} calls.
+\item Leave-states-out cross-validation was prepared but not run.
+\end{notes}
+
+%=======================================================================
+\section{Conclusion}
+
+\begin{notes}
+\item Rubric Q20 (score 5): clear and justified, answering the research question.
+\item Cigarette sales per person are clearly lower where and when real prices are higher: average elasticity about $-0.8$ in the preferred model.
+\item The hierarchical model with state-specific intercepts and price slopes predicts much better than the pooled model (elpd difference about 1200, SE 46), and the price response differs substantially between states.
+\item The size of the estimate depends on which variables are held fixed, and is conditional on the limitations above.
+\end{notes}
+
+%=======================================================================
+\section{Self-reflection}
+
+\begin{notes}
+\item Rubric Q22: required section. Write in your own words what the group learned, for example about the Bayesian workflow, priors and prior predictive checks, diagnosing slow mixing, LOO and its assumptions, or working with panel data.
+\end{notes}
+
+%=======================================================================
+\section{Use of AI}
+
+\begin{notes}
+\item Required by the course. Base it on \texttt{AI\_USAGE.md}: which tools were used, for what (code structure, debugging, exporting figures and tables, report skeleton), and what the group did and checked themselves.
+\end{notes}
+
+%=======================================================================
+\begin{thebibliography}{9}
+
+\bibitem[Baltagi and Levin(1986)]{baltagi1986}
+Baltagi, B.\,H. and Levin, D. (1986).
+Estimating dynamic demand for cigarettes using panel data: the effects of bootlegging, taxation and advertising reconsidered.
+\emph{Review of Economics and Statistics}, 68(1):148--155.
+
+\bibitem[Baltagi and Levin(1992)]{baltagi1992}
+Baltagi, B.\,H. and Levin, D. (1992).
+Cigarette taxation: raising revenues and reducing consumption.
+\emph{Structural Change and Economic Dynamics}, 3(2):321--335.
+
+\bibitem[Baltagi et~al.(2000)]{baltagi2000}
+Baltagi, B.\,H., Griffin, J.\,M. and Xiong, W. (2000).
+To pool or not to pool: homogeneous versus heterogeneous estimators applied to cigarette demand.
+\emph{Review of Economics and Statistics}, 82(1):117--126.
+
+\bibitem[B\"urkner(2017)]{burkner2017}
+B\"urkner, P.-C. (2017).
+brms: an R package for Bayesian multilevel models using Stan.
+\emph{Journal of Statistical Software}, 80(1):1--28.
+
+\bibitem[Chaloupka and Warner(2000)]{chaloupka2000}
+Chaloupka, F.\,J. and Warner, K.\,E. (2000).
+The economics of smoking.
+In \emph{Handbook of Health Economics}, volume 1B, pages 1539--1627. Elsevier.
+
+\bibitem[Gallet and List(2003)]{gallet2003}
+Gallet, C.\,A. and List, J.\,A. (2003).
+Cigarette demand: a meta-analysis of elasticities.
+\emph{Health Economics}, 12(10):821--835.
+
+\bibitem[Kallioinen et~al.(2024)]{kallioinen2024}
+Kallioinen, N., Paananen, T., B\"urkner, P.-C. and Vehtari, A. (2024).
+Detecting and diagnosing prior and likelihood sensitivity with power-scaling.
+\emph{Statistics and Computing}, 34:57.
+
+\bibitem[Stan Development Team(2024)]{stan2024}
+Stan Development Team (2024).
+Stan modeling language users guide and reference manual.
+\url{https://mc-stan.org}.
+
+\bibitem[Vehtari et~al.(2017)]{vehtari2017}
+Vehtari, A., Gelman, A. and Gabry, J. (2017).
+Practical Bayesian model evaluation using leave-one-out cross-validation and WAIC.
+\emph{Statistics and Computing}, 27:1413--1432.
+
+\end{thebibliography}
+
+%=======================================================================
+\appendix
+\section{Additional results}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{ppc_minmax.pdf}
+  \caption{Posterior predictive check of the minimum and maximum log sales.}
+  \label{fig:minmax}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Population-level coefficients: posterior mean, SD and 90\% credible interval.}
+  \label{tab:fixef}
+  \adjustbox{max width=\textwidth}{\input{tables/fixef.tex}}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Power-scaling sensitivity (priorsense). ``--'' means no sensitivity flagged.}
+  \label{tab:powerscale}
+  \adjustbox{max width=\textwidth}{\input{tables/powerscale.tex}}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Price elasticity under narrow, baseline and wide priors.}
+  \label{tab:prioralt}
+  \adjustbox{max width=\textwidth}{\input{tables/prior_alt.tex}}
+\end{table}
+
+\section{Code}\label{app:code}
+
+Shared setup (packages, preprocessing, model specification, priors and fitting functions). The analysis for each workflow stage is in the Quarto files \texttt{01\_data.qmd}--\texttt{08\_results.qmd}.
+
+\lstinputlisting[language=R]{code/setup.R}
+
+\end{document}
