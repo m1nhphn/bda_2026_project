@@ -27,6 +27,7 @@ fits <- get_fits()
 ```{r}
 #| label: loo
 #| results: false
+raw_k <- sapply(specs$model, function(m) sum(loo(fits[[m]])$diagnostics$pareto_k > 0.7))
 for (m in specs$model) {
   fits[[m]] <- add_criterion(fits[[m]], criterion = "loo", moment_match = TRUE)
   if (any(fits[[m]]$criteria$loo$diagnostics$pareto_k > 0.7)) {
@@ -34,14 +35,16 @@ for (m in specs$model) {
                                reloo = TRUE, overwrite = TRUE)
   }
 }
+loos <- setNames(lapply(specs$model, function(m) fits[[m]]$criteria$loo), specs$model)
 ```
 
 ```{r}
 #| label: tbl-pareto-k
-#| tbl-cap: "Number of observations with Pareto k > 0.5."
+#| tbl-cap: "Number of observations with Pareto k > 0.7 before and after moment matching."
 tibble(
   model = specs$model,
-  pareto_k_over_0.7 = sapply(specs$model, function(m) sum(fits[[m]]$criteria$loo$diagnostics$pareto_k > 0.7))
+  raw = raw_k,
+  moment_matched = sapply(loos, function(l) sum(l$diagnostics$pareto_k > 0.7))
 ) |>
   kable()
 ```
@@ -49,7 +52,7 @@ tibble(
 ```{r}
 #| label: tbl-loo-compare
 #| tbl-cap: "PSIS-LOO comparison of all models."
-loo_compare(setNames(lapply(specs$model, function(m) fits[[m]]$criteria$loo), specs$model)) |>
+loo_compare(loos) |>
   as.data.frame() |>
   select(any_of(c("model", "elpd_diff", "se_diff", "elpd_loo", "se_elpd_loo", "p_loo"))) |>
   kable(digits = 1)
@@ -64,15 +67,20 @@ bind_rows(lapply(specs$model, function(m) {
   kable(digits = 2, row.names = FALSE)
 ```
 
-# Leave-states-out (optional)
+# Leave-states-out cross-validation
 
 ```{r}
 #| label: kfold-state
-#| eval: false
-state_folds <- loo::kfold_split_grouped(K = 10, x = cigar$state)
-kf <- setNames(lapply(specs$model, function(m) {
-  kfold(fits[[m]], folds = state_folds, seed = SEED,
-        allow_new_levels = TRUE, sample_new_levels = "gaussian")
-}), specs$model)
-loo_compare(kf)
+#| results: false
+kf_models <- c("M1b", "M2b", "M3")
+kf <- setNames(lapply(kf_models, function(m) fit_kfold(m, fits[[m]])), kf_models)
+```
+
+```{r}
+#| label: tbl-kfold
+#| tbl-cap: "Grouped 10-fold cross-validation: each fold leaves out 4-5 whole states."
+loo_compare(kf) |>
+  as.data.frame() |>
+  select(any_of(c("model", "elpd_diff", "se_diff", "elpd_kfold", "se_elpd_kfold"))) |>
+  kable(digits = 1)
 ```

@@ -22,6 +22,7 @@ state-specific price effects predict better than a pooled model?
                      PRICE ONLY        PRICE + CONTROLS
      POOLED          M1a               M1b
      HIERARCHICAL    M2a               M2b
+     + STATE TRENDS                    M3
           |
 4. Priors + prior predictive check
           |
@@ -60,7 +61,7 @@ R is not running in the `analysis/` folder.
 | `01_data.qmd` | 1 Data and figures | seconds |
 | `02_predictors.qmd` | 2 Collinearity | seconds |
 | `03_models_priors.qmd` | 3–4 Models, priors, prior predictive | a few minutes (4 prior fits) |
-| `04_fit.qmd` | 5 Fit M1a, M1b, M2a, M2b | a few minutes |
+| `04_fit.qmd` | 5 Fit M1a, M1b, M2a, M2b, M3 | a few minutes |
 | `05_checks.qmd` | 6 Convergence, PPC, residuals | ~1 minute |
 | `06_sensitivity.qmd` | 6 Prior sensitivity | ~10 minutes (8 refits) |
 | `07_compare.qmd` | 7 LOO comparison | ~1 minute |
@@ -140,7 +141,9 @@ Each comparison changes **one thing at a time**.
 
 - **Rows (M1 vs. M2):** does letting states differ help? This is the main question.
 - **Columns (a vs. b):** do the controls change the price effect? This is the robustness check.
-- **If time is short:** M1b vs. M2b is the core comparison.
+- **M3** = M2b + state-specific time trends: `(1 + log_rprice_c + year_c | state)`. Added because
+  the residuals of M1a–M2b are strongly autocorrelated within states (years are not exchangeable).
+- State effects are correlated, with an LKJ(2) prior on their correlation matrix (as in lecture 7).
 
 Likelihood: Gaussian on `log_sales`. If the posterior predictive checks show heavy
 tails, try Student-t.
@@ -158,7 +161,7 @@ All priors must be explicit and proper (the brms default for `b` is flat).
 | `year_c` | normal(0, 0.5) | to justify |
 | `sigma` | half-normal(0, 0.5) | to justify |
 | State SDs (M2) | half-normal(0, 0.5) | to justify |
-| Correlation (M2) | lkj(2) | to justify |
+| Correlation (M2a, M2b, M3) | lkj(2) | to justify |
 
 Prior predictive check: `brm(..., sample_prior = "only")` + `pp_check()` for each model.
 
@@ -191,7 +194,10 @@ Prior predictive check: `brm(..., sample_prior = "only")` + `pp_check()` for eac
   (needs `save_pars(all = TRUE)` when fitting).
 - `loo_compare()`: report elpd_diff **and** its SE. A difference is small if |diff| < 4 or
   < 2·SE.
-- Optional: leave-states-out (grouped K-fold by state) to test predicting a new state.
+- PSIS-LOO leaves out one state-year, so it measures prediction of a missing year in a known state
+  (lecture 9 p. 20; BDA3 7.1) and is optimistic when years are correlated.
+- Leave-states-out: grouped 10-fold CV by state for M1b, M2b and M3 (same folds), to test prediction
+  for new states (lecture 9 p. 24). Cached in `fits/wf_*_kfold.rds`.
 
 ---
 
@@ -224,11 +230,11 @@ analysis/
 ## Progress
 
 - [x] Stage 1: data, preprocessing, visualisation
-- [ ] Stage 2: confirm the predictor choice as a group
-- [ ] Stage 3: decide 2 × 2 vs. M1b/M2b only
-- [ ] Stage 4: justify the priors, prior predictive check
-- [ ] Stage 5: fit all models
-- [ ] Stage 6: diagnostics, PPC, sensitivity for **all** models
-- [ ] Stage 7: LOO comparison
-- [ ] Stage 8: results, discussion, conclusion
-- [ ] Report: self-reflection, AI-use statement, references, appendix
+- [x] Stage 2: predictor choice
+- [x] Stage 3: 2 × 2 design + M3
+- [x] Stage 4: priors, prior predictive check
+- [x] Stage 5: fit all models
+- [x] Stage 6: diagnostics, PPC, sensitivity for all models
+- [x] Stage 7: PSIS-LOO and leave-states-out K-fold
+- [x] Stage 8: results
+- [ ] Report: edit the draft text, write self-reflection and AI-use statement, check references

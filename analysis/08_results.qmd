@@ -53,29 +53,29 @@ bind_rows(lapply(specs$model, function(m) {
 
 ```{r}
 #| label: fig-state-elasticity
-#| fig-cap: "State-specific price elasticities in M2b (posterior mean and 90% interval). Solid: M2b population mean; dashed: pooled M1b."
+#| fig-cap: "State-specific price elasticities in M3 (posterior mean and 90% interval). Solid: M3 population mean; dashed: pooled M1b."
 #| fig-width: 7
-#| fig-height: 8
-coef(fits$M2b, probs = c(0.05, 0.95))$state[, , "log_rprice_c"] |>
+#| fig-height: 8.5
+coef(fits$M3, probs = c(0.05, 0.95))$state[, , "log_rprice_c"] |>
   as.data.frame() |>
   tibble::rownames_to_column("state") |>
-  mutate(state = reorder(state, Estimate)) |>
-  ggplot(aes(Estimate, state)) +
-  geom_vline(xintercept = fixef(fits$M2b)["log_rprice_c", "Estimate"]) +
+  mutate(state_name = reorder(unname(state_names[state]), Estimate)) |>
+  ggplot(aes(Estimate, state_name)) +
+  geom_vline(xintercept = fixef(fits$M3)["log_rprice_c", "Estimate"]) +
   geom_vline(xintercept = fixef(fits$M1b)["log_rprice_c", "Estimate"], linetype = "dashed") +
   geom_pointrange(aes(xmin = Q5, xmax = Q95), size = 0.2) +
-  labs(x = "Price elasticity", y = "State") +
-  theme(axis.text.y = element_text(size = 7))
+  labs(x = "Price elasticity", y = NULL) +
+  theme(axis.text.y = element_text(size = 8))
 ```
 
 # Coefficients
 
 ```{r}
-#| label: fig-m2b-areas
-#| fig-cap: "Marginal posteriors of the M2b population-level coefficients."
+#| label: fig-m3-areas
+#| fig-cap: "Marginal posteriors of the M3 population-level coefficients."
 #| fig-width: 7
 #| fig-height: 4
-mcmc_areas(as_draws_df(fits$M2b),
+mcmc_areas(as_draws_df(fits$M3),
            pars = c("b_log_rprice_c", "b_log_rpimin_c", "b_log_rincome_c", "b_year_c"),
            prob_outer = 0.98)
 ```
