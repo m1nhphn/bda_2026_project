@@ -158,7 +158,7 @@ save_tab(kf_tab, "kfold", c(0, 1, 1, 1, 1),
 
 r2_tab <- bind_rows(lapply(specs$model, function(m) as.data.frame(loo_R2(fits[[m]])) |> mutate(model = m, .before = 1)))
 rownames(r2_tab) <- NULL
-save_tab(r2_tab, "loo_r2", 2, c("Model", "LOO-$R^2$", "SE", "2.5\\%", "97.5\\%"))
+save_tab(r2_tab, "loo_r2", c(0, 2, 3, 2, 2), c("Model", "LOO-$R^2$", "SE", "2.5\\%", "97.5\\%"))
 
 fix_tab <- bind_rows(lapply(specs$model, function(m) {
   fixef(fits[[m]], probs = c(0.05, 0.95)) |> as.data.frame() |>
